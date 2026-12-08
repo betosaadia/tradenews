@@ -53,6 +53,7 @@ th,td{padding:5px 8px;text-align:right;border-top:1px solid var(--line);white-sp
 th:first-child,td:first-child{text-align:left}
 td{font-family:var(--font-mono);font-variant-numeric:tabular-nums} td:first-child{font-family:var(--font-body)}
 th{font-weight:600;color:var(--muted);font-size:11px;letter-spacing:.06em;text-transform:uppercase}
+.sec{font-family:var(--font-display);font-size:22px;font-weight:800;margin:10px 0 0;padding-bottom:8px;border-bottom:1px solid var(--line)}
 @media (prefers-reduced-motion:reduce){.pie path{transition:none}}
 </style>
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:wght@700;800&family=IBM+Plex+Mono:wght@500;600&family=IBM+Plex+Sans:wght@400;500&display=swap">
@@ -81,6 +82,25 @@ th{font-weight:600;color:var(--muted);font-size:11px;letter-spacing:.06em;text-t
     </article>
   </section>
 
+  <h2 class="sec">Receita dos últimos 12 meses</h2>
+
+  <section class="grid">
+    <article class="panel">
+      <div class="head"><div><h2>Receita por produto</h2><p class="sub">Soma da receita 12m de todas as contas da planilha de receita</p></div></div>
+      <div class="pie" id="pie3"></div>
+      <ul class="leg" id="leg3"></ul>
+    </article>
+    <article class="panel">
+      <div class="head">
+        <div><h2>Receita por sub_area</h2><p class="sub">Contas cruzadas com a coluna conta da base de contatos</p></div>
+        <label class="tog" for="un"><input type="checkbox" id="un">Incluir contas sem sub_area</label>
+      </div>
+      <div class="pie" id="pie4"></div>
+      <ul class="leg" id="leg4"></ul>
+      <p class="note" id="revnote"></p>
+    </article>
+  </section>
+
   <details class="panel det" open>
     <summary>Todas as sub_areas</summary>
     <div class="tbl"><table id="tbl"></table></div>
@@ -103,7 +123,7 @@ const colorOf={}; const idents=D.rows.filter(r=>r.area!==NF);
 // sub_areas que só aparecem em uma pizza ganham as cores restantes por usuários
 const usedTop=new Set();
 function topN(key,list){return [...list].filter(r=>r[key]>0).sort((a,b)=>b[key]-a[key]);}
-[ 'users','auc' ].forEach(k=>topN(k,idents).slice(0,TOP).forEach(r=>usedTop.add(r.area)));
+[ 'users','auc','rev' ].forEach(k=>topN(k,idents).slice(0,TOP).forEach(r=>usedTop.add(r.area)));
 const pal=[1,2,3,4,5,6,7,8,9,10,11].map(i=>`var(--c${i})`);
 let ci=0;
 [...usedTop].forEach(a=>colorOf[a]=pal[ci++%pal.length]);
@@ -114,16 +134,19 @@ document.getElementById('kpis').innerHTML=[
  ['main','Usuários totais',nInt.format(K.users),`telefones únicos da coluna B`],
  ['','Clientes identificados',nInt.format(K.ident),`${pct(K.ident/K.users)} dos usuários`],
  ['','Ainda não encontrados',nInt.format(K.nf),`${pct(K.nf/K.users)} dos usuários, eram ${nInt.format(K.nf0)}`],
- ['','AUC total',brl(K.auc),`${brl(K.aucNew)} vindos da planilha de apoio`]
+ ['','AUC total',brl(K.auc),`${brl(K.aucNew)} vindos da planilha de apoio`],
+ ['','Receita 12 meses',brl(K.rev),`${brl(K.revMatched)} com sub_area conhecida`],
+ ['','Contas com receita',nInt.format(K.accsRev),`${pct(K.accsRev/K.accs)} das ${nInt.format(K.accs)} contas`]
 ].map(([c,l,v,s])=>`<div class="kpi ${c}"><div class="l">${l}</div><div class="v">${v}</div><div class="s">${s}</div></div>`).join('');
 
-function slices(key,includeNF){
+function slices(key,includeNF,extra){
   const list=D.rows.filter(r=>r.area!==NF&&r[key]>0).sort((a,b)=>b[key]-a[key]);
   const named=list.slice(0,TOP), over=list.slice(TOP);
   const nm=r=>r.area==='SEM SUB_AREA'?'Sem sub_area (0)':r.area;
   const out=named.map(r=>({label:nm(r),val:r[key],color:colorOf[r.area]}));
   if(over.length)out.push({label:`Outras (${over.length})`,val:over.reduce((s,r)=>s+r[key],0),color:'var(--other)'});
   if(includeNF){const n=D.rows.find(r=>r.area===NF);out.push({label:'Não encontrado',val:n[key],color:'var(--nf)'});}
+  if(extra)out.push(extra);
   return out.sort((x,y)=>(x.color==='var(--other)')-(y.color==='var(--other)')||y.val-x.val);
 }
 function draw(id,legId,data,fmt){
@@ -153,13 +176,21 @@ const nf=document.getElementById('nf');
 const r1=()=>draw('pie1','leg1',slices('users',nf.checked),v=>nInt.format(v));
 nf.addEventListener('change',r1); r1();
 draw('pie2','leg2',slices('auc',false),brl);
-const neg=D.rows.filter(r=>r.auc<0);
+const prodSlices=()=>{const l=[...D.prod].filter(p=>p.val>0).sort((a,b)=>b.val-a.val);const named=l.slice(0,TOP),over=l.slice(TOP);
+  const out=named.map((p,i)=>({label:p.name,val:p.val,color:pal[i]}));
+  if(over.length)out.push({label:`Outros (${over.length})`,val:over.reduce((s,p)=>s+p.val,0),color:'var(--other)'});return out;};
+draw('pie3','leg3',prodSlices(),brl);
+const un=document.getElementById('un');
+const r4=()=>draw('pie4','leg4',slices('rev',false,un.checked?{label:'Contas sem sub_area',val:K.revUnmatched,color:'var(--nf)'}:null),brl);
+un.addEventListener('change',r4); r4();
+document.getElementById('revnote').textContent=nInt.format(K.accs)+' contas na planilha de receita. '+nInt.format(K.accsM)+' cruzam com a coluna conta da base de contatos e recebem sub_area ('+brl(K.revMatched)+'). As outras '+nInt.format(K.accs-K.accsM)+' contas ('+brl(K.revUnmatched)+') não têm sub_area conhecida. Receita total: '+brlFull(K.rev)+'.';
 document.getElementById('aucnote').textContent='O AUC soma saldos de clientes identificados, incluindo contas zeradas ou negativas. Os '+nInt.format(K.new)+' clientes novos usam o AUC da planilha de apoio ('+brl(K.aucNew)+'), que é uma foto de outra data. Total: '+brlFull(K.auc)+'.';
 
 // tabela completa
 const tot={u:D.rows.reduce((s,r)=>s+r.users,0),a:D.rows.filter(r=>r.area!==NF).reduce((s,r)=>s+r.auc,0),u2:K.new,a2:K.aucNew};
-document.getElementById('tbl').innerHTML='<tr><th>Sub_area</th><th>Usuários</th><th>% usuários</th><th>Novos (apoio)</th><th>AUC</th><th>% AUC</th></tr>'+
+document.getElementById('tbl').innerHTML='<tr><th>Sub_area</th><th>Usuários</th><th>% usuários</th><th>Novos (apoio)</th><th>AUC</th><th>% AUC</th><th>Receita 12m</th></tr>'+
  [...D.rows].sort((a,b)=>b.users-a.users).map(r=>{const isNF=r.area===NF;
-  return `<tr><td>${r.area}</td><td>${nInt.format(r.users)}</td><td>${pct(r.users/tot.u)}</td><td>${isNF?'':r.u2?'+'+nInt.format(r.u2):'0'}</td><td>${isNF?'n/d':brlFull(r.auc)}</td><td>${isNF?'n/d':pct(r.auc/tot.a)}</td></tr>`}).join('')+
- `<tr><td><b>Total</b></td><td>${nInt.format(tot.u)}</td><td>100,0%</td><td>+${nInt.format(tot.u2)}</td><td>${brlFull(tot.a)}</td><td>100,0%</td></tr>`;
+  return `<tr><td>${r.area}</td><td>${nInt.format(r.users)}</td><td>${pct(r.users/tot.u)}</td><td>${isNF?'':r.u2?'+'+nInt.format(r.u2):'0'}</td><td>${isNF?'n/d':brlFull(r.auc)}</td><td>${isNF?'n/d':pct(r.auc/tot.a)}</td><td>${isNF?'n/d':brlFull(r.rev)}</td></tr>`}).join('')+
+ `<tr><td>Contas sem sub_area</td><td></td><td></td><td></td><td></td><td></td><td>${brlFull(K.revUnmatched)}</td></tr>`+
+ `<tr><td><b>Total</b></td><td>${nInt.format(tot.u)}</td><td>100,0%</td><td>+${nInt.format(tot.u2)}</td><td>${brlFull(tot.a)}</td><td>100,0%</td><td>${brlFull(K.rev)}</td></tr>`;
 </script>

@@ -135,8 +135,7 @@ document.getElementById('kpis').innerHTML=[
  ['','Clientes identificados',nInt.format(K.ident),`${pct(K.ident/K.users)} dos usuários`],
  ['','Ainda não encontrados',nInt.format(K.nf),`${pct(K.nf/K.users)} dos usuários, eram ${nInt.format(K.nf0)}`],
  ['','AUC total',brl(K.auc),`${brl(K.aucNew)} vindos da planilha de apoio`],
- ['','Receita 12 meses',brl(K.rev),'Receita dos clientes identificados dentro do Tradenews'],
- ['','Contas com receita',nInt.format(K.accsRev),`${pct(K.accsRev/K.accs)} das ${nInt.format(K.accs)} contas`]
+ ['','Receita 12 meses',brl(K.rev),'Receita dos clientes identificados dentro do Tradenews']
 ].map(([c,l,v,s])=>`<div class="kpi ${c}"><div class="l">${l}</div><div class="v">${v}</div><div class="s">${s}</div></div>`).join('');
 
 function slices(key,includeNF,extra){
